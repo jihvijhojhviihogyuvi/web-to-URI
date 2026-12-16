@@ -1,0 +1,21 @@
+{
+  "name": "site-to-data-uri",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Best-effort website inliner that exports a portable data: URI",
+  "scripts": {
+    "start": "node --use-system-ca server.js",
+    "dev": "node --use-system-ca server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "es-module-lexer": "^3.0.6",
+    "parse5": "^8.1.1",
+    "postcss": "^8.5.35",
+    "postcss-value-parser": "^4.2.0"
+  }
+}

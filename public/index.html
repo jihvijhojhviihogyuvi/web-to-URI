@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b1115" />
+    <meta name="description" content="Scan a public webpage, inline its assets, and export a portable data: URL." />
+    <title>Site to Data URI — pack a page into one link</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <div class="site-shell">
+      <header class="topbar">
+        <a class="brand" href="#top" aria-label="Site to Data URI home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none"><path d="M7.8 10.1h16.4M7.8 16h12.6M7.8 21.9h8.1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M22.4 19.2 27 23.7l-4.6 4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 5.5h24v21H4z" stroke="currentColor" stroke-width="1.7" opacity=".48"/></svg>
+          </span>
+          <span class="brand-name">site<span>to</span>data</span>
+          <span class="brand-version">BETA</span>
+        </a>
+        <nav class="top-nav" aria-label="Main navigation">
+          <a href="#how-it-works">How it works</a>
+          <a href="#limits">The limits</a>
+          <span class="privacy-chip"><span class="privacy-dot"></span> No saved scans</span>
+        </nav>
+      </header>
+
+      <main id="top">
+        <section class="hero-grid" aria-labelledby="hero-title">
+          <div class="hero-copy">
+            <div class="eyebrow"><span class="eyebrow-mark">↗</span> THE PORTABLE WEB, IN A LINK</div>
+            <h1 id="hero-title">Pack a page.<br /><span>Take it anywhere.</span></h1>
+            <p class="hero-lede">Paste a public URL. We’ll fetch the page, pull in what we can, and build a self-contained <code>data:</code> link you can try in your browser.</p>
+
+            <form id="scan-form" class="scan-card" novalidate>
+              <label class="field-label" for="url-input">Website URL <span>PUBLIC PAGES ONLY</span></label>
+              <div class="url-entry" id="url-entry">
+                <span class="url-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.25" stroke="currentColor" stroke-width="1.6"/><path d="M3.9 12h16.2M12 3.75c2.1 2.25 3.15 5 3.15 8.25s-1.05 6-3.15 8.25C9.9 18 8.85 15.25 8.85 12S9.9 6 12 3.75Z" stroke="currentColor" stroke-width="1.35"/></svg>
+                </span>
+                <input id="url-input" name="url" type="text" inputmode="url" autocomplete="url" autocapitalize="none" spellcheck="false" placeholder="https://example.com" aria-describedby="url-help" />
+                <button class="scan-button" id="scan-button" type="submit">
+                  <span class="scan-button-label">Scan &amp; pack</span>
+                  <svg class="button-arrow" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11M10 5l5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+              </div>
+              <p class="field-help" id="url-help"><span class="tiny-lock" aria-hidden="true">⌑</span> No sign-in or cookies are sent. The hosted preview may block sites; run locally for broader access.</p>
+              <p class="scan-inline-status" id="scan-inline-status" role="status" aria-live="polite" hidden><span class="mini-spinner" aria-hidden="true"></span><span id="scan-inline-message">Connecting to the public website…</span></p>
+
+              <details class="options-panel" id="options-panel">
+                <summary><span class="options-summary-label"><span class="sliders-icon" aria-hidden="true">☷</span> What should we try to include?</span><span class="options-state">3 options <span class="chevron">⌄</span></span></summary>
+                <div class="option-grid">
+                  <label class="option-toggle"><input type="checkbox" name="scripts" checked /><span class="toggle-mark"></span><span><strong>Scripts</strong><small>Classic + static module imports</small></span></label>
+                  <label class="option-toggle"><input type="checkbox" name="styles" checked /><span class="toggle-mark"></span><span><strong>Styles &amp; fonts</strong><small>CSS, imports, font files</small></span></label>
+                  <label class="option-toggle"><input type="checkbox" name="media" checked /><span class="toggle-mark"></span><span><strong>Images &amp; media</strong><small>Images, icons, audio, video</small></span></label>
+                  <label class="option-toggle experimental"><input type="checkbox" name="frames" /><span class="toggle-mark"></span><span><strong>Embedded frames</strong><small>Experimental · one level</small></span></label>
+                </div>
+                <p class="options-note">A page may still call APIs, load assets dynamically, or require browser permissions that can’t be bundled.</p>
+              </details>
+            </form>
+
+            <p class="hero-note"><span class="note-star">✳</span> Best-effort packaging, not a perfect mirror. Every site plays by different rules.</p>
+          </div>
+
+          <aside class="scan-visual" aria-label="How the scanner packages a page">
+            <div class="visual-topline"><span class="terminal-light"></span><span>PACKAGER / READY</span><span class="visual-build">BUILD 01</span></div>
+            <div class="visual-orbit" aria-hidden="true">
+              <div class="orbit orbit-outer"></div><div class="orbit orbit-inner"></div>
+              <span class="orbit-node node-a"></span><span class="orbit-node node-b"></span><span class="orbit-node node-c"></span>
+              <div class="orbit-core">
+                <svg viewBox="0 0 48 48" fill="none"><path d="M11 13h26v22H11z" stroke="currentColor" stroke-width="1.8"/><path d="M16 19h16M16 24h12M16 29h7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="m31 30 3 3 5-6" stroke="#b5f28e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+              <span class="orbit-label label-html">HTML</span><span class="orbit-label label-assets">ASSETS</span><span class="orbit-label label-data">DATA URI</span>
+            </div>
+            <div class="visual-divider"></div>
+            <div class="visual-list">
+              <div class="visual-list-row"><span class="visual-check">01</span><span><strong>Read the page</strong><small>HTML + response details</small></span><span class="row-state">READY</span></div>
+              <div class="visual-list-row"><span class="visual-check">02</span><span><strong>Chase its assets</strong><small>Styles, scripts, images</small></span><span class="row-state">READY</span></div>
+              <div class="visual-list-row"><span class="visual-check">03</span><span><strong>Build one URI</strong><small>Base64 encoded HTML</small></span><span class="row-state">READY</span></div>
+            </div>
+            <div class="visual-footer"><span class="pulse-ring"></span> Waiting for a URL <span class="visual-footer-right">HTTP / HTTPS</span></div>
+          </aside>
+        </section>
+
+        <section class="how-section" id="how-it-works" aria-labelledby="how-title">
+          <div class="section-heading"><div><span class="section-kicker">A QUICK FIELD GUIDE</span><h2 id="how-title">From webpage to <code>data:</code></h2></div><p>Three steps. One generated link. No upload to a third-party conversion service.</p></div>
+          <div class="steps-grid">
+            <article class="step-card"><span class="step-index">01</span><div class="step-icon step-icon-url">↗</div><h3>Drop in a URL</h3><p>Start with a public HTTP or HTTPS page. We don’t have access to your browser’s login session.</p></article>
+            <article class="step-card"><span class="step-index">02</span><div class="step-icon step-icon-scan">⌁</div><h3>Scan the page</h3><p>We fetch its HTML and make a bounded attempt to inline linked styles, scripts, images, and other assets.</p></article>
+            <article class="step-card"><span class="step-index">03</span><div class="step-icon step-icon-copy">⎘</div><h3>Copy or download</h3><p>Copy the generated <code>data:</code> URI, preview it in a sandbox, or save a portable HTML file.</p></article>
+          </div>
+        </section>
+
+        <section class="progress-section" id="progress-section" aria-live="polite" hidden>
+          <div class="progress-icon"><span class="spinner"></span></div>
+          <div class="progress-copy"><span class="section-kicker" id="progress-kicker">SCANNING THE PAGE</span><h2 id="progress-title">Following the page’s trail…</h2><p id="progress-message">Connecting to the public website and reading its HTML.</p></div>
+          <div class="progress-stage-list"><span class="progress-stage active" data-stage="0"><i></i>Fetch</span><span class="progress-stage" data-stage="1"><i></i>Inline</span><span class="progress-stage" data-stage="2"><i></i>Package</span></div>
+        </section>
+
+        <section class="results-section" id="results-section" aria-labelledby="results-title" hidden>
+          <div class="result-heading-row">
+            <div><span class="section-kicker">YOUR PACKED PAGE</span><h2 id="results-title">Ready to take with you.</h2></div>
+            <button class="text-button" id="new-scan-button" type="button"><span>＋</span> New scan</button>
+          </div>
+          <article class="result-card">
+            <div class="result-card-top">
+              <div class="result-site-identity">
+                <div class="result-favicon" id="result-favicon"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.25" stroke="currentColor" stroke-width="1.5"/><path d="M3.9 12h16.2M12 3.75c2.1 2.25 3.15 5 3.15 8.25s-1.05 6-3.15 8.25C9.9 18 8.85 15.25 8.85 12S9.9 6 12 3.75Z" stroke="currentColor" stroke-width="1.3"/></svg></div>
+                <div class="result-site-copy"><span class="result-domain" id="result-domain"></span><h3 id="result-site-title"></h3></div>
+              </div>
+              <span class="result-status"><span class="status-dot"></span> PACKED</span>
+            </div>
+            <div class="stats-grid">
+              <div class="stat-item"><span>ASSETS INLINED</span><strong id="stat-assets">—</strong><small id="stat-coverage">of assets found</small></div>
+              <div class="stat-item"><span>PAGE BUNDLE</span><strong id="stat-size">—</strong><small>HTML + inlined files</small></div>
+              <div class="stat-item"><span>DATA URI</span><strong id="stat-uri-size">—</strong><small>characters to copy</small></div>
+            </div>
+            <div class="meter-row"><div class="meter-label"><span>Asset coverage</span><strong id="coverage-label">—</strong></div><div class="meter-track"><span id="coverage-meter"></span></div></div>
+            <div class="uri-preview-block">
+              <div class="uri-preview-label"><span><span class="uri-dot"></span> GENERATED URI</span><span id="uri-preview-note">Preview shortened for display</span></div>
+              <div class="uri-preview"><code id="uri-preview-text"></code><span class="uri-preview-fade"></span></div>
+            </div>
+            <div class="result-actions">
+              <button class="primary-action" id="copy-button" type="button"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="6.5" y="6.5" width="9" height="10" rx="1.7" stroke="currentColor" stroke-width="1.5"/><path d="M13.5 6.5V5.8A1.8 1.8 0 0 0 11.7 4H6.8A1.8 1.8 0 0 0 5 5.8v6.4A1.8 1.8 0 0 0 6.8 14H7" stroke="currentColor" stroke-width="1.5"/></svg><span>Copy data: URI</span></button>
+              <button class="secondary-action" id="preview-button" type="button"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M2.6 10s2.6-4.6 7.4-4.6 7.4 4.6 7.4 4.6-2.6 4.6-7.4 4.6S2.6 10 2.6 10Z" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="10" r="2.2" stroke="currentColor" stroke-width="1.5"/></svg>Preview safely</button>
+              <button class="secondary-action" id="download-html-button" type="button"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3.5v8.8m0 0 3.2-3.2M10 12.3 6.8 9.1M4.4 15v1.2h11.2V15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Save .html</button>
+              <button class="icon-action" id="download-uri-button" type="button" title="Download the data: URI as a text file" aria-label="Download the data URI as a text file"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3.5v8.8m0 0 3.2-3.2M10 12.3 6.8 9.1M4.4 15v1.2h11.2V15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr-only">Save URI text file</span></button>
+            </div>
+            <div class="address-limit-note" id="address-limit-note" hidden><span>↳</span><p>This URI is large. Browsers may refuse very long address-bar links; the saved <strong>.html</strong> file is the more reliable way to open it.</p></div>
+            <div class="result-disclosures">
+              <details class="report-details" id="warnings-details" hidden><summary><span class="disclosure-icon warning-icon">!</span><span>What may not work</span><span class="disclosure-count" id="warning-count"></span><span class="chevron">⌄</span></summary><ul id="warnings-list"></ul></details>
+              <details class="report-details" id="assets-details"><summary><span class="disclosure-icon assets-icon">⌁</span><span>Asset scan report</span><span class="disclosure-count" id="asset-report-count"></span><span class="chevron">⌄</span></summary><div class="asset-table-wrap"><table class="asset-table"><thead><tr><th>Asset</th><th>Type</th><th>Result</th><th>Size</th></tr></thead><tbody id="asset-table-body"></tbody></table><p class="asset-empty" id="asset-empty" hidden>No external assets were found on this page.</p></div></details>
+            </div>
+          </article>
+          <p class="result-footnote"><span>↗</span> A <code>data:</code> page gets a unique browser origin. Logins, cookies, APIs, service workers, dynamic modules, and some browser security rules won’t transfer with it.</p>
+        </section>
+
+        <section class="limits-section" id="limits" aria-labelledby="limits-title">
+          <div class="limits-heading"><div><span class="section-kicker">A REALISTIC NOTE</span><h2 id="limits-title">It can’t make every site portable.</h2></div><span class="limits-mark" aria-hidden="true">!</span></div>
+          <div class="limits-body"><p>This tool can inline many <strong>static page assets</strong>, but a data URL is not a clone of a live website. Sites that depend on sign-in, cookies, server APIs, WebSockets, service workers, large downloads, or JavaScript module imports may be incomplete. Browser limits on long address-bar URLs also vary.</p><p>For a reliable local copy, use <strong>Save .html</strong>. For an interactive game or app, a proper offline export from its creator is usually the better route.</p><p><strong>Hosted-preview note:</strong> this server can only fetch sites its network can reach. To scan sites blocked here, run it locally with Node 22+ and <code>npm install</code> then <code>npm start</code>, or deploy it where outbound HTTPS is allowed.</p></div>
+        </section>
+      </main>
+
+      <footer class="footer"><a class="brand footer-brand" href="#top"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M7.8 10.1h16.4M7.8 16h12.6M7.8 21.9h8.1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M4 5.5h24v21H4z" stroke="currentColor" stroke-width="1.7" opacity=".48"/></svg></span><span class="brand-name">site<span>to</span>data</span></a><span>Best-effort web packaging · not affiliated with the destination site</span><a href="#limits">Know the limits <span>↗</span></a></footer>
+    </div>
+
+    <dialog class="preview-dialog" id="preview-dialog" aria-labelledby="preview-dialog-title">
+      <div class="preview-dialog-head"><div><span class="section-kicker">SANDBOXED PREVIEW</span><h2 id="preview-dialog-title">Packed page</h2></div><button class="dialog-close" id="preview-close" type="button" aria-label="Close preview">×</button></div>
+      <p class="preview-sandbox-note"><span>!</span> Runs without access to this app’s origin. External APIs or logins can still fail.</p>
+      <iframe id="preview-frame" title="Sandboxed preview of the packed page" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer"></iframe>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
