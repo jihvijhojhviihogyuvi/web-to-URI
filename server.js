@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { convertSite } from './lib/converter.js';
+import { isSameOriginRequest } from './lib/request-origin.js';
 import { FetchFailure } from './lib/safe-fetch.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -73,19 +74,6 @@ async function readJson(request) {
   }
 }
 
-function sameOriginRequest(request) {
-  const origin = request.headers.origin;
-  if (!origin) return true;
-  try {
-    const parsed = new URL(origin);
-    const forwardedHost = String(request.headers['x-forwarded-host'] || '').split(',')[0].trim();
-    const expectedHost = forwardedHost || request.headers.host || '';
-    return parsed.host.toLowerCase() === expectedHost.toLowerCase();
-  } catch {
-    return false;
-  }
-}
-
 function errorMessage(error) {
   if (error.code === 'FETCH_FAILED' || error.code === 'DNS_FAILED') {
     return 'Could not reach that website. It may block automated scans, or it may be unreachable from the scanner’s network. Try a different public URL.';
@@ -136,7 +124,7 @@ async function handleApi(request, response, pathname) {
     json(response, 405, { error: 'Use POST to scan a page.' });
     return;
   }
-  if (!sameOriginRequest(request)) {
+  if (!isSameOriginRequest(request)) {
     json(response, 403, { error: 'Cross-origin requests are not allowed.' });
     return;
   }

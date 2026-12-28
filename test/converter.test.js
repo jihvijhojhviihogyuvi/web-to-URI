@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { parse as parseHtml } from 'parse5';
+import { parse as parseModuleImports } from 'es-module-lexer';
 import { convertSite } from '../lib/converter.js';
 import { FetchFailure } from '../lib/safe-fetch.js';
 
@@ -61,6 +66,27 @@ function elementsByTag(node, name, output = []) {
   return output;
 }
 
+function moduleScriptSource(html) {
+  const script = elementsByTag(parseHtml(html), 'script')
+    .find((node) => (node.attrs || []).some((item) => item.name === 'type' && item.value === 'module'));
+  assert.ok(script, 'expected an inlined module script');
+  return (script.childNodes || []).map((child) => child.value || '').join('').replace(/<\\\/script/gi, '</script');
+}
+
+function assertModuleParses(source) {
+  const dir = mkdtempSync(join(tmpdir(), 'site-to-data-uri-'));
+  const file = join(dir, 'packed.mjs');
+  writeFileSync(file, source);
+  const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
+  rmSync(dir, { recursive: true, force: true });
+  assert.equal(result.status, 0, result.stderr || source);
+}
+
+function specifierText(source, entry) {
+  const slice = source.slice(entry.start, entry.end);
+  return (slice[0] === '"' || slice[0] === "'" || slice[0] === '`') ? slice.slice(1, -1) : slice;
+}
+
 test('inlines page CSS, imports, classic scripts, image URLs, and fonts', async () => {
   const result = await convertSite(pageUrl, {}, { fetch: makeMockFetch(fixtures) });
 
@@ -110,6 +136,14 @@ test('flattens statically resolvable and literal dynamic module imports', async 
   assert.ok(result.html.includes('data:text/javascript;charset=utf-8;base64,'));
   assert.ok(result.html.includes('data:application/json;base64,'));
   assert.ok(!result.html.includes('src="/main.js"'));
+  const source = moduleScriptSource(result.html);
+  assertModuleParses(source);
+  const [imports] = parseModuleImports(source);
+  assert.equal(imports.length, 3);
+  for (const entry of imports) {
+    assert.match(specifierText(source, entry), /^data:/);
+  }
+  assert.match(source, /import\("data:text\/javascript/);
   assert.equal(result.assets.resourcesInlined, 4);
   assert.equal(result.assets.resourcesFailed, 0);
   assert.deepEqual(result.warnings, []);
