@@ -149,6 +149,105 @@ test('flattens statically resolvable and literal dynamic module imports', async 
   assert.deepEqual(result.warnings, []);
 });
 
+test('inlines import.meta.url assets, fixes charset, and drops fulfilled network hints', async () => {
+  const portableFixtures = new Map([
+    [pageUrl, {
+      type: 'text/html; charset=windows-1252',
+      body: `<html><head>
+        <meta charset="windows-1252">
+        <meta http-equiv="Content-Type" content="text/html; charset=windows-1252">
+        <title>Portable assets</title>
+        <link rel="preconnect" href="https://cdn.example.com">
+        <link rel="modulepreload" href="/main.js">
+        <link rel="preload" href="/photo.png" as="image">
+        <link rel="preload" href="/missing.css" as="style">
+        <link rel="icon" href="/favicon.ico" integrity="sha384-abc" crossorigin="anonymous">
+        <script type="module" src="/main.js"></script>
+      </head><body>
+        <img src="/photo.png" srcset="/photo.png 1x, /photo@2.png 2x">
+        <script type="module">const inlinePhoto = new URL("/photo.png", import.meta.url);</script>
+      </body></html>`,
+    }],
+    ['https://example.com/main.js', {
+      type: 'text/javascript; charset=utf-8',
+      body: [
+        'const label = "new URL(\\"./not-really.png\\", import.meta.url)";',
+        '// new URL("./skip.png", import.meta.url)',
+        'const photo = new URL(/* file */ "./photo.png", import.meta.url);',
+        'const nested = `asset ${new URL("./icons/mark.svg", import.meta.url)}`;',
+        'const missing = new URL("./missing.png", import.meta.url);',
+        'import dep from "./dep.js";',
+        'window.photo = photo.href;',
+      ].join('\n'),
+    }],
+    ['https://example.com/dep.js', {
+      type: 'text/javascript; charset=utf-8',
+      body: 'const font = new URL("../fonts/mark.woff2", import.meta.url); export default font.href;',
+    }],
+    ['https://example.com/photo.png', { type: 'image/png', body: Buffer.from([1, 2, 3, 4]) }],
+    ['https://example.com/photo@2.png', { type: 'image/png', body: Buffer.from([5, 6]) }],
+    ['https://example.com/icons/mark.svg', { type: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }],
+    ['https://example.com/fonts/mark.woff2', { type: 'font/woff2', body: Buffer.from([9, 9, 9]) }],
+    ['https://example.com/favicon.ico', { type: 'image/x-icon', body: Buffer.from([7]) }],
+  ]);
+  const result = await convertSite(pageUrl, {}, { fetch: makeMockFetch(portableFixtures) });
+  const sources = elementsByTag(parseHtml(result.html), 'script')
+    .filter((node) => (node.attrs || []).some((item) => item.name === 'type' && item.value === 'module'))
+    .map((node) => (node.childNodes || []).map((child) => child.value || '').join('').replace(/<\\\/script/gi, '</script'));
+
+  assert.equal(sources.length, 2);
+  const external = sources.find((source) => source.includes('window.photo'));
+  const inline = sources.find((source) => source.includes('inlinePhoto'));
+  assert.ok(external && inline);
+  assertModuleParses(external);
+  assert.match(external, /new URL\("data:image\/png;base64,[A-Za-z0-9+/=]+"\)/);
+  assert.match(external, /new URL\("data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+"\)/);
+  assert.match(external, /new URL\("https:\/\/example\.com\/missing\.png"\)/);
+  assert.ok(external.includes('new URL(\\"./not-really.png\\", import.meta.url)'));
+  assert.ok(external.includes('"./skip.png"'));
+  const childSources = [...external.matchAll(/data:text\/javascript;charset=utf-8;base64,([A-Za-z0-9+/=]+)/g)]
+    .map((match) => Buffer.from(match[1], 'base64').toString('utf8'));
+  assert.ok(childSources.some((source) => source.includes('data:font/woff2;base64,')));
+  assert.match(inline, /new URL\("data:image\/png;base64,[A-Za-z0-9+/=]+"\)/);
+  assert.ok(!inline.includes('import.meta.url'));
+
+  assert.match(result.html, /<meta charset="utf-8">/);
+  assert.ok(!/charset="?windows-1252/i.test(result.html));
+  assert.ok(!result.html.includes('preconnect'));
+  assert.ok(!result.html.includes('modulepreload'));
+  assert.ok(!result.html.includes('href="/photo.png"'));
+  assert.ok(result.html.includes('href="/missing.css"'));
+  assert.match(result.html, /srcset="data:image\/png;base64%2C[^"]+ 1x, data:image\/png;base64%2C[^"]+ 2x"/);
+  assert.ok(!result.html.includes('integrity='));
+  assert.equal(result.assets.resourcesFailed, 1);
+  assert.ok(result.warnings.some((warning) => warning.includes('absolute URL')));
+  assert.ok(result.warnings.some((warning) => warning.includes('Network hints')));
+});
+
+test('removes import.meta.url assets that point at a non-public host', async () => {
+  const fetch = async (input) => {
+    const key = input instanceof URL ? input.href : String(input);
+    if (key === pageUrl) return {
+      status: 200,
+      headers: { 'content-type': 'text/html; charset=utf-8' },
+      body: Buffer.from('<html><head><title>Blocked module asset</title><script type="module" src="/main.js"></script></head><body></body></html>'),
+      url: pageUrl,
+    };
+    if (key === 'https://example.com/main.js') return {
+      status: 200,
+      headers: { 'content-type': 'text/javascript' },
+      body: Buffer.from('const secret = new URL("http://127.0.0.1/secret.png", import.meta.url);'),
+      url: key,
+    };
+    throw new FetchFailure('PRIVATE_HOST', 'The destination is not public.');
+  };
+  const result = await convertSite(pageUrl, {}, { fetch });
+  const source = moduleScriptSource(result.html);
+  assert.equal(source, 'const secret = new URL("data:,");');
+  assert.ok(!result.html.includes('127.0.0.1'));
+  assert.ok(result.warnings.some((warning) => warning.includes('non-public')));
+});
+
 test('escapes closing raw-text tags in downloaded scripts and styles', async () => {
   const tagFixtures = new Map([
     [pageUrl, {
