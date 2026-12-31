@@ -93,18 +93,47 @@ test('inlines page CSS, imports, classic scripts, image URLs, and fonts', async 
   assert.equal(result.title, 'Fixture page');
   assert.ok(result.dataUrl.startsWith('data:text/html;charset=utf-8;base64,'));
   assert.ok(result.html.includes('window.fixtureReady = true;'));
-  assert.ok(result.html.includes('data:text/css;charset=utf-8;base64,'));
+  assert.ok(!result.html.includes('@import'));
+  assert.ok(!result.html.includes('data:text/css'));
+  assert.match(result.html, /@media screen\s*\{/);
+  assert.ok(result.html.includes('font-family: Fixture'));
   assert.ok(result.html.includes('data:image/png;base64,'));
-  const importedCss = [...result.html.matchAll(/data:text\/css;charset=utf-8;base64,([A-Za-z0-9+/=]+)/g)]
-    .map((match) => Buffer.from(match[1], 'base64').toString('utf8'))
-    .join('\n');
   assert.ok(result.html.includes('data:image/svg+xml;base64,'));
-  assert.ok(importedCss.includes('data:font/woff2;base64,'));
+  assert.ok(result.html.includes('data:font/woff2;base64,'));
   assert.ok(!result.html.includes('<link rel="stylesheet" href="/site.css"'));
   assert.equal(result.assets.resourcesFailed, 0);
   assert.equal(result.assets.resourcesInlined, 7);
   assert.equal(result.assets.resourcesFound, 7);
   assert.ok(result.html.includes('<base href="https://example.com/">'));
+});
+
+test('flattens CSS @import rules instead of nesting data: stylesheets browsers ignore', async () => {
+  const importFixtures = new Map([
+    [pageUrl, {
+      type: 'text/html; charset=utf-8',
+      body: '<html><head><title>Import conditions</title><style>@import url("/theme.css") layer(theme) supports(display: flex) screen;</style></head><body></body></html>',
+    }],
+    ['https://example.com/theme.css', {
+      type: 'text/css; charset=utf-8',
+      body: '@charset "utf-8"; @import url("/missing.css") print; @import "https://127.0.0.1/secret.css"; body { color: red }',
+    }],
+  ]);
+  const fetch = async (input) => {
+    const key = input instanceof URL ? input.href : String(input);
+    if (key === 'https://example.com/missing.css') throw new Error('missing stylesheet');
+    if (key === 'https://127.0.0.1/secret.css') throw new FetchFailure('PRIVATE_HOST', 'The destination is not public.');
+    return makeMockFetch(importFixtures)(input);
+  };
+  const result = await convertSite(pageUrl, {}, { fetch });
+  const style = elementsByTag(parseHtml(result.html), 'style').map((node) => (node.childNodes || []).map((child) => child.value || '').join('')).join('\n');
+
+  assert.ok(!result.html.includes('data:text/css'));
+  assert.ok(!style.includes('@charset'));
+  assert.match(style, /@import url\("\/missing\.css"\) layer\(theme\) supports\(\(display: flex\)\) print and screen/);
+  assert.match(style, /@layer theme\s*\{[\s\S]*@media screen\s*\{[\s\S]*@supports \(display: flex\)\s*\{[\s\S]*color:\s*red/);
+  assert.ok(!result.html.includes('127.0.0.1'));
+  assert.ok(result.warnings.some((warning) => warning.includes('non-public')));
+  assert.equal(result.assets.resourcesFailed, 2);
 });
 
 test('flattens statically resolvable and literal dynamic module imports', async () => {

@@ -16,7 +16,7 @@ Open <http://localhost:3000>. Set `PORT` to change the listening port. `npm star
 ## What it does
 
 - Downloads a page and follows a small number of HTTP(S) redirects.
-- Rewrites external CSS and CSS `@import` dependencies, classic external scripts, statically resolvable JavaScript module graphs (including string-literal dynamic imports and `new URL("./file", import.meta.url)` assets), images, SVG references, icons, fonts, and supported media to data URIs.
+- Rewrites external CSS into the page, flattening `@import` rules (including `layer`, `supports`, and media conditions) because browsers ignore `@import` of `data:` URLs. Also inlines classic external scripts, statically resolvable JavaScript module graphs (including string-literal dynamic imports and `new URL("./file", import.meta.url)` assets), images, SVG references, icons, fonts, and supported media as data URIs.
 - Saves the packed page as UTF-8 and drops preload, modulepreload, and preconnect hints that would make the copy contact the original site again.
 - Optionally attempts to package one level of embedded frames.
 - Produces a sandboxed preview, a copyable data URI, a text file with the full URI, and a portable HTML download.
